@@ -11,7 +11,7 @@ const decorate = (decorator, type, name) => decorator(type.prototype, name,
 const databaseOptions = id => ({
   user: 'fixture', password: 'fixture', connectString: 'localhost:1521/unused', poolMin: 0,
   endUserSecParams: {
-    spiType: 'azure', authFlow: 'onBehalfOf', contextResolution: 'operation',
+    spiType: 'azure', authFlow: 'onBehalfOf',
     clientId: `fixture-${id}`, clientSecret: 'fixture-secret',
     authority: 'https://login.microsoftonline.com/fixture', scopes: [`fixture-${id}/.default`],
   },

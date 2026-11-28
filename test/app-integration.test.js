@@ -39,7 +39,7 @@ test('Azure login and CLS mapping supply driver scope to the employee pool query
   const creates = t.mock.method(oracledb, 'createPool', async options => {
     assert.equal(options.user, values.NODE_ORACLEDB_USER);
     assert.equal(options.endUserSecParams.clientId, 'fixture-client');
-    assert.equal(options.endUserSecParams.contextResolution, 'operation');
+    assert.equal(Object.hasOwn(options.endUserSecParams, 'contextResolution'), false);
     assert.deepEqual(Object.keys(options).sort(), [...connectionKeys, 'endUserSecParams', 'poolMin', 'poolMax', 'poolIncrement', 'queueTimeout'].sort());
     return pool;
   });

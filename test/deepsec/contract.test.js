@@ -31,15 +31,18 @@ async function createApp(options, handler = () => provider.getCurrentContext()) 
   return { app, base: await app.getUrl() };
 }
 
-test('null or undefined mapped identity rejects before business code, without bearer fallback', async () => {
-  const identities = [null, undefined];
+test('missing, non-string and blank mapped tokens reject before business code, without bearer fallback', async () => {
+  const identities = [null, undefined, {}, { endUserToken: undefined }, { endUserToken: null },
+    { endUserToken: 123 }, { endUserToken: {} }, { endUserToken: '' }, { endUserToken: ' \t\n' }];
   let index = 0, handled = 0;
   const { app, base } = await createApp({ mapIdentity: () => identities[index++] },
     () => { handled++; return {}; });
   try {
     for (const ignored of identities) {
       const response = await fetch(`${base}/contract/query`, { headers: { Authorization: 'Bearer ignored-fixture' } });
-      assert.equal(response.status, 500);
+      assert.equal(response.status, 401);
+      assert.equal((await response.json()).message, 'An end-user access token is required');
+      assert.equal(handled, 0);
     }
     assert.equal(handled, 0);
     assert.equal(Boolean(provider.getCurrentContext()), false);

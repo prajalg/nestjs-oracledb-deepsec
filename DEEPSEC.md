@@ -7,6 +7,8 @@ Copy [deepsec.interceptor.ts](src/deepsec/deepsec.interceptor.ts) and [deepsec.d
 
 >Tested with NestJS 11, RxJS 7, reflect-metadata 0.2 and node-oracledb 26.0.0.
 
+Requires `@types/oracledb` 26.0.0 or later for the DeepSec TypeScript declarations.
+
 ## 1. Import in app.module.ts
 
 In **`src/app.module.ts`**, the application's root module:
@@ -125,12 +127,14 @@ Import the plugin **before a pool or connection is created**.
 const poolOptions = {
   ...existingPoolOptions,
   endUserSecParams: {
-    spiType: 'azure', authFlow: 'onBehalfOf', contextResolution: 'operation',
+    spiType: 'azure', authFlow: 'onBehalfOf',
     clientId, clientSecret, authority, scopes,
   },
 };
 const pool = await oracledb.createPool(poolOptions);
 ```
+
+The driver uses connection-level resolution: borrow a connection for one identity, execute within the intercepted handler and release it afterward. Do not reuse that borrowed connection across different users.
 
 Configure once; borrow and query normally:
 
@@ -149,7 +153,7 @@ try {
 const connectionOptions = {
   ...existingConnectionOptions,
   endUserSecParams: {
-    spiType: 'azure', authFlow: 'onBehalfOf', contextResolution: 'operation',
+    spiType: 'azure', authFlow: 'onBehalfOf',
     clientId, clientSecret, authority, scopes,
   },
 };

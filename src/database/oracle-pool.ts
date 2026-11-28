@@ -18,7 +18,7 @@ export function createOraclePool() {
     queueTimeout: 10000,
     // Enable DeepSec on this pool. Each pool or standalone connection can use its own deepsec settings.
     endUserSecParams: {
-      spiType: 'azure', authFlow: 'onBehalfOf', contextResolution: 'operation',
+      spiType: 'azure', authFlow: 'onBehalfOf',
       clientId: process.env.AZURE_DB_CLIENT_ID,
       clientSecret: process.env.AZURE_DB_CLIENT_CREDENTIAL,
       authority: process.env.AZURE_DB_AUTHORITY,

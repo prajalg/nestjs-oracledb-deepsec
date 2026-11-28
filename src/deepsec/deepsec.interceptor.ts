@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Module, Injectable, Inject, ConfigurableModuleBuilder, type NestInterceptor, type ExecutionContext, type CallHandler } from '@nestjs/common';
+import { Module, Injectable, Inject, UnauthorizedException, ConfigurableModuleBuilder, type NestInterceptor, type ExecutionContext, type CallHandler } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
 import * as oracledb from 'oracledb';
@@ -32,8 +32,10 @@ export class DeepSecInterceptor implements NestInterceptor {
 
     // Read the app's authenticated user and return the identity metadata needed by DeepSec.
     const mappedIdentity = await this.options.mapIdentity(context);
-    if (mappedIdentity == null)
-      throw new Error('A mapped end-user identity is required');
+
+    // Check token presence
+    if (typeof mappedIdentity?.endUserToken !== 'string' || !mappedIdentity.endUserToken.trim())
+      throw new UnauthorizedException('An end-user access token is required');
     const metadata: DeepSecIdentity = { endUserToken: mappedIdentity.endUserToken };
     const dataRoles = this.reflector.getAllAndOverride<readonly string[]>(DATA_ROLES, targets) ?? mappedIdentity.dataRoles;
     if (dataRoles !== undefined) metadata.dataRoles = [...dataRoles];
