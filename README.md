@@ -1,19 +1,55 @@
-# NestJS + Oracle Deep Data Security
+# Integrating Oracle Deep Data Security into NestJS
 
-Employee demo with Azure device login, Passport sessions and an application-owned
-Oracle pool. The DeepSec interceptor is imported from the local node-oracledb
-driver and reads the authenticated HTTP `request.user.accessToken`.
+This employee demo uses Azure login and Passport sessions. The application
+imports the DeepSec integration from node-oracledb, supplies the authenticated
+identity and keeps its existing database queries.
 
-## Run
+## Integration
 
-```sh
-npm ci --ignore-scripts
-npm run dev
+```ts
+// src/app.module.ts — optional mapping configured once.
+import { DeepSecModule } from 'oracledb/plugins/integrations/nestjs';
+
+imports: [
+  DeepSecModule.forRoot({
+    mapSecurityContext: request => ({ endUserToken: request.user?.accessToken }),
+  }),
+  // Existing modules.
+]
 ```
 
-Keep the existing ignored `.env`, or copy `.env.example` and fill in your local
-configuration. Open the URL printed by the server, sign in with Azure and load
-employees. Ctrl+C stops the server. This is a local HTTP demo.
+```ts
+// src/employees/employees.controller.ts
+import { DeepSecInterceptor } from 'oracledb/plugins/integrations/nestjs';
+
+@UseInterceptors(DeepSecInterceptor)
+@Controller('api')
+export class EmployeesController { /* Existing guarded handlers. */ }
+```
+
+Apply interception to a controller or handler. Login and health have no
+interceptor attached. Existing authentication, `endUserSecParams` pool settings
+and SQL stay app-owned. The app retains CLS for its existing authentication
+context; this interceptor reads `request.user` directly and does not use CLS.
+The interceptor is supplied by the driver; no implementation needs to be copied
+into the application.
+The demo explicitly configures the same mapping as the default. Apps with
+another auth shape can change this callback and include roles/attributes.
+Without custom mapping, omit `DeepSecModule` and provide `DeepSecInterceptor`
+directly, as before. Importing the module never enables global interception.
+
+## Configure the existing Oracle pool
+
+Add `endUserSecParams` to the application's existing pool or standalone
+connection, as shown in [src/database/oracle-pool.ts](src/database/oracle-pool.ts).
+These settings go directly to node-oracledb; the interceptor does not create
+or manage connections. Each resource can supply its own settings.
+
+Existing query methods stay unchanged: borrow a connection for one identity,
+execute queries and release it in `finally`.
+
+See the [driver integration guide](../drivers/node-oracledb/plugins/integrations/nestjs/README.md)
+for the provider configuration.
 
 ## Driver integration code
 
@@ -133,56 +169,13 @@ module.exports = { DeepSecModule };
 TypeScript declarations. Each existing pool or connection still receives its
 own `endUserSecParams` directly from the application.
 
-## Integration
+## Run the demo
 
-```ts
-// src/app.module.ts — optional mapping configured once.
-import { DeepSecModule } from 'oracledb/plugins/integrations/nestjs';
-
-imports: [
-  DeepSecModule.forRoot({
-    mapSecurityContext: request => ({ endUserToken: request.user?.accessToken }),
-  }),
-  // Existing modules.
-]
-```
-
-```ts
-// src/employees/employees.controller.ts
-import { DeepSecInterceptor } from 'oracledb/plugins/integrations/nestjs';
-
-@UseInterceptors(DeepSecInterceptor)
-@Controller('api')
-export class EmployeesController { /* Existing guarded handlers. */ }
-```
-
-Apply interception to a controller or handler. Login and health have no
-interceptor attached. Existing authentication, `endUserSecParams` pool settings
-and SQL stay app-owned. The app retains CLS for its existing authentication
-context; this interceptor reads `request.user` directly and does not use CLS.
-There are no local DeepSec interceptor files or custom DeepSec decorators.
-The demo explicitly configures the same mapping as the default. Apps with
-another auth shape can change this callback and include roles/attributes.
-Without custom mapping, omit `DeepSecModule` and provide `DeepSecInterceptor`
-directly, as before. Importing the module never enables global interception.
-
-## Local driver
-
-The dependency points to `../drivers/node-oracledb`; `.npmrc` uses
-`install-links=true` so its optional NestJS and Azure dependencies resolve from
-the app. After driver edits, run `npm ci --ignore-scripts` to refresh the local
-copy, then rebuild. This development integration is not in released 26.0.0.
-
-## Tests
+Fill in `.env` using `.env.example`, then run:
 
 ```sh
-npm test
+npm ci --ignore-scripts
+npm run dev
 ```
 
-Tests cover Azure login, Passport sessions, the employee-query flow, connection
-release and UI diagnostics. Azure and Oracle network calls use fixtures.
-Driver interceptor tests live with the driver integration. Live Azure OBO and
-database policies require a separate live test.
-
-See the [driver integration guide](../drivers/node-oracledb/plugins/integrations/nestjs/README.md)
-for identity propagation and pool/connection configuration.
+Open the server URL, sign in with Azure and select **Load employees**.
