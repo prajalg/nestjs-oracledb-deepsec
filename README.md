@@ -110,11 +110,10 @@ copy, then rebuild. This development integration is not in released 26.0.0.
 npm test
 ```
 
-Tests use real Nest HTTP routing, Passport sessions and driver asynchronous
-context, with Azure and Oracle network calls replaced by fixtures. Coverage
-includes explicit controller registration, concurrent identity isolation,
-missing tokens, query failure/release and subscription cleanup. Live Azure OBO
-and database policies require a separate live test.
+Tests cover Azure login, Passport sessions, the employee-query flow, connection
+release and UI diagnostics. Azure and Oracle network calls use fixtures.
+Driver interceptor tests live with the driver integration. Live Azure OBO and
+database policies require a separate live test.
 
-See [DEEPSEC.md](DEEPSEC.md) for pool configuration and the
-[driver integration guide](../drivers/node-oracledb/plugins/integrations/nestjs/README.md).
+See the [driver integration guide](../drivers/node-oracledb/plugins/integrations/nestjs/README.md)
+for identity propagation and pool/connection configuration.
