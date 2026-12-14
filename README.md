@@ -1,53 +1,50 @@
 # NestJS + Oracle Deep Data Security
 
-An employee app using Azure device login, Passport sessions, CLS and an application-owned Oracle pool. The DeepSec integration passes the authenticated user's identity to node-oracledb without adding identity arguments to query code.
-
-For integration into another app, see [the DeepSec guide](DEEPSEC.md).
+Employee demo with Azure device login, Passport sessions and an application-owned
+Oracle pool. The DeepSec interceptor is imported from the local node-oracledb
+driver and reads the authenticated HTTP `request.user.accessToken`.
 
 ## Run
 
 ```sh
-npm install
-# Fill in .env using .env.example; keep credentials out of Git.
+npm ci --ignore-scripts
 npm run dev
 ```
 
-Open the printed URL, sign in with Azure, then select **Load employees**. The query returns all employee columns, up to 100 rows. Oracle applies the configured end-user authorization policies. Stop the server with **Ctrl+C**.
+Keep the existing ignored `.env`, or copy `.env.example` and fill in your local
+configuration. Open the URL printed by the server, sign in with Azure and load
+employees. Ctrl+C stops the server. This is a local HTTP demo.
 
-This local app uses HTTP and in-memory sessions. Restarting signs everyone out. It is not a production deployment configuration.
+## Integration
 
-## Code structure
+```ts
+// src/app.module.ts — add to the existing providers.
+import { DeepSecInterceptor } from 'oracledb/plugins/integrations/nestjs';
 
-```text
-src/
-├── main.ts                   # Start Nest and serve the UI
-├── app.module.ts             # Configure auth, CLS, DeepSec and the Oracle pool
-├── auth/                     # Azure login, Passport sessions and the auth guard
-├── deepsec/
-│   ├── deepsec.interceptor.ts             # Configuration class and interceptor
-│   └── deepsec.definitions.ts # Types and scope decorators
-├── database/oracle-pool.ts   # App-owned pool and its endUserSecParams
-├── employees/                # Employee controller and query service
-├── health.controller.ts      # Health endpoint; no database call
-└── shared/error-details.ts   # Redacted error messages
-public/                       # Browser UI
-test/                         # App tests and DeepSec integration tests
+providers: [EmployeesService, AzureSessionGuard, DeepSecInterceptor]
 ```
 
-## Request flow
+```ts
+// src/employees/employees.controller.ts
+import { DeepSecInterceptor } from 'oracledb/plugins/integrations/nestjs';
 
-```text
-Azure login → server-side session
-  → Passport restores request.user
-  → authentication guard stores user in CLS
-  → DeepSec interceptor calls mapIdentity
-  → handler runs inside the driver's identity scope
-  → EmployeesService borrows from the pool and executes its query
-  → shared driver provider performs Azure OBO and handles EUSC
-  → Oracle returns the data authorized for that user
+@UseInterceptors(DeepSecInterceptor)
+@Controller('api')
+export class EmployeesController { /* Existing guarded handlers. */ }
 ```
 
-The employee controller explicitly attaches `DeepSecInterceptor`. Login and health have no interceptor attached and need no skip decorators. The pool's `endUserSecParams` goes directly to node-oracledb; the NestJS integration does not manage database resources.
+Apply interception to a controller or handler. Login and health have no
+interceptor attached. Existing authentication, `endUserSecParams` pool settings
+and SQL stay app-owned. The app retains CLS for its existing authentication
+context; this interceptor reads `request.user` directly and does not use CLS.
+There are no local DeepSec interceptor files or custom DeepSec decorators.
+
+## Local driver
+
+The dependency points to `../drivers/node-oracledb`; `.npmrc` uses
+`install-links=true` so its optional NestJS and Azure dependencies resolve from
+the app. After driver edits, run `npm ci --ignore-scripts` to refresh the local
+copy, then rebuild. This development integration is not in released 26.0.0.
 
 ## Tests
 
@@ -55,6 +52,11 @@ The employee controller explicitly attaches `DeepSecInterceptor`. Login and heal
 npm test
 ```
 
-Tests cover authentication/session behavior, identity isolation, pool ownership, standalone integration, scope decorators, HTTP/TCP handlers, cleanup and UI errors. Standalone connection support is tested as an integration capability; the app itself only queries through its pool.
+Tests use real Nest HTTP routing, Passport sessions and driver asynchronous
+context, with Azure and Oracle network calls replaced by fixtures. Coverage
+includes explicit controller registration, concurrent identity isolation,
+missing tokens, query failure/release and subscription cleanup. Live Azure OBO
+and database policies require a separate live test.
 
-External Azure and Oracle calls are stubbed. Passing tests do not establish live connectivity or database policy correctness.
+See [DEEPSEC.md](DEEPSEC.md) for pool configuration and the
+[driver integration guide](../drivers/node-oracledb/plugins/integrations/nestjs/README.md).

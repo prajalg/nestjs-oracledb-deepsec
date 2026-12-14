@@ -1,5 +1,5 @@
 import { Module, Inject, OnApplicationShutdown } from '@nestjs/common';
-import { ClsModule, ClsService } from 'nestjs-cls';
+import { ClsModule } from 'nestjs-cls';
 import type { Pool } from 'oracledb';
 import { AzureAuthModule } from './auth/azure-auth.module';
 import { AzureSessionGuard } from './auth/azure-session.guard';
@@ -8,7 +8,7 @@ import { ORACLE_POOL, createOraclePool } from './database/oracle-pool';
 import { EmployeesController } from './employees/employees.controller';
 import { EmployeesService } from './employees/employees.service';
 import { HealthController } from './health.controller';
-import { DeepSecConfiguration } from './deepsec/deepsec.interceptor';
+import { DeepSecInterceptor } from 'oracledb/plugins/integrations/nestjs';
 
 const required = (name: string) => {
   const value = process.env[name];
@@ -27,22 +27,11 @@ const required = (name: string) => {
       secureCookie: false, // Local HTTP only; use true with HTTPS.
     }),
     ClsModule.forRoot({ global: true, middleware: { mount: true } }),
-
-    // Configure how DeepSec reads the current authenticated user's identity.
-    DeepSecConfiguration.forRootAsync({
-      inject: [ClsService],
-      useFactory: (cls: ClsService) => ({
-        mapIdentity: () => {
-          const user = cls.get('user');
-          return user ? { endUserToken: user.accessToken } : null;
-        },
-      }),
-    }),
   ],
   controllers: [EmployeesController, HealthController],
   providers: [
     { provide: ORACLE_POOL, useFactory: createOraclePool },
-    EmployeesService, AzureSessionGuard,
+    EmployeesService, AzureSessionGuard, DeepSecInterceptor,
   ],
 })
 export class AppModule implements OnApplicationShutdown {

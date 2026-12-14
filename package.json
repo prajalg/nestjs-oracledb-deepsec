@@ -10,8 +10,8 @@
     "build": "node -e \"require('node:fs').rmSync('dist', {recursive:true, force:true})\" && tsc -p tsconfig.json",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "dev": "npm run build && npm start",
-    "test": "npm run build && node --test test/*.test.js test/deepsec/*.test.js",
-    "test:deepsec": "npm run build && node --test test/deepsec/*.test.js"
+    "test": "npm run build && node --test test/*.test.js",
+    "test:deepsec": "npm run build && node --test test/driver-interceptor.test.js"
   },
   "dependencies": {
     "@azure/msal-node": "^3.0.0",
@@ -23,7 +23,7 @@
     "lru-cache": "11.5.3",
     "memorystore": "1.6.8",
     "nestjs-cls": "7.0.2",
-    "oracledb": "26.0.0",
+    "oracledb": "file:../drivers/node-oracledb",
     "passport": "0.7.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",

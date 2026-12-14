@@ -5,7 +5,7 @@ const { NestFactory } = require('@nestjs/core');
 const { PublicClientApplication } = require('@azure/msal-node');
 const oracledb = require('oracledb');
 
-test('Azure login and CLS mapping supply driver scope to the employee pool query', async t => {
+test('Azure login and driver HTTP interceptor supply driver scope to the employee pool query', async t => {
   const values = {
     AZURE_DB_CLIENT_ID: 'fixture-client', AZURE_DB_CLIENT_CREDENTIAL: 'fixture-secret',
     AZURE_DB_AUTHORITY: 'https://login.microsoftonline.com/fixture', AZURE_DB_SCOPES: 'fixture-db/.default',
