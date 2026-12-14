@@ -8,7 +8,7 @@ import { ORACLE_POOL, createOraclePool } from './database/oracle-pool';
 import { EmployeesController } from './employees/employees.controller';
 import { EmployeesService } from './employees/employees.service';
 import { HealthController } from './health.controller';
-import { DeepSecInterceptor } from 'oracledb/plugins/integrations/nestjs';
+import { DeepSecModule } from 'oracledb/plugins/integrations/nestjs';
 
 const required = (name: string) => {
   const value = process.env[name];
@@ -18,6 +18,10 @@ const required = (name: string) => {
 
 @Module({
   imports: [
+    // Optional: customize the authenticated HTTP identity passed to DeepSec.
+    DeepSecModule.forRoot({
+      mapSecurityContext: request => ({ endUserToken: request.user?.accessToken }),
+    }),
     AzureAuthModule.forRoot({
       clientId: required('AZURE_USER_CLIENT_ID'),
       authority: required('AZURE_USER_AUTHORITY'),
@@ -31,7 +35,7 @@ const required = (name: string) => {
   controllers: [EmployeesController, HealthController],
   providers: [
     { provide: ORACLE_POOL, useFactory: createOraclePool },
-    EmployeesService, AzureSessionGuard, DeepSecInterceptor,
+    EmployeesService, AzureSessionGuard,
   ],
 })
 export class AppModule implements OnApplicationShutdown {

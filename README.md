@@ -18,10 +18,15 @@ employees. Ctrl+C stops the server. This is a local HTTP demo.
 ## Integration
 
 ```ts
-// src/app.module.ts — add to the existing providers.
-import { DeepSecInterceptor } from 'oracledb/plugins/integrations/nestjs';
+// src/app.module.ts — optional mapping configured once.
+import { DeepSecModule } from 'oracledb/plugins/integrations/nestjs';
 
-providers: [EmployeesService, AzureSessionGuard, DeepSecInterceptor]
+imports: [
+  DeepSecModule.forRoot({
+    mapSecurityContext: request => ({ endUserToken: request.user?.accessToken }),
+  }),
+  // Existing modules.
+]
 ```
 
 ```ts
@@ -38,6 +43,10 @@ interceptor attached. Existing authentication, `endUserSecParams` pool settings
 and SQL stay app-owned. The app retains CLS for its existing authentication
 context; this interceptor reads `request.user` directly and does not use CLS.
 There are no local DeepSec interceptor files or custom DeepSec decorators.
+The demo explicitly configures the same mapping as the default. Apps with
+another auth shape can change this callback and include roles/attributes.
+Without custom mapping, omit `DeepSecModule` and provide `DeepSecInterceptor`
+directly, as before. Importing the module never enables global interception.
 
 ## Local driver
 
