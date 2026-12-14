@@ -11,7 +11,7 @@
     "start": "node --env-file-if-exists=.env dist/main.js",
     "dev": "npm run build && npm start",
     "test": "npm run build && node --test test/*.test.js",
-    "test:deepsec": "npm run build && node --test test/driver-interceptor.test.js"
+    "test:deepsec": "npm run build && node --test test/app-integration.test.js"
   },
   "dependencies": {
     "@azure/msal-node": "^3.0.0",
