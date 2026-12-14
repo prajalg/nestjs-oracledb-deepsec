@@ -55,10 +55,10 @@ for the provider configuration.
 
 - **Import path:** `oracledb/plugins/integrations/nestjs`.
 
-This version uses two driver files:
-
-- [`deepsec.interceptor.js`](../drivers/node-oracledb/plugins/integrations/nestjs/deepsec.interceptor.js): reads the configured identity mapping, checks token presence, copies supported metadata and subscribes to the handler inside `runWithContext`.
-- [`deepsec.module.js`](../drivers/node-oracledb/plugins/integrations/nestjs/deepsec.module.js): implements `DeepSecModule.forRoot({ mapSecurityContext })` and provides its configuration to the interceptor.
+The driver supplies both `DeepSecInterceptor` and `DeepSecModule` in one
+[`index.js`](../drivers/node-oracledb/plugins/integrations/nestjs/index.js) file.
+The interceptor propagates identity metadata; the optional module configures
+how that metadata is read. `index.d.ts` supplies their TypeScript declarations.
 
 The mapper can supply `endUserToken`, `dataRoles` and `attributes`. Without a
 mapper, the interceptor defaults to `request.user.accessToken`. The demo
@@ -70,12 +70,12 @@ The following code is shipped by the driver; it does not need to be copied
 into this app.
 
 <details>
-<summary>Driver interceptor: <code>deepsec.interceptor.js</code></summary>
+<summary>Driver integration: <code>index.js</code></summary>
 
 ```js
 'use strict';
 
-const { Injectable, Inject, Optional, UnauthorizedException } =
+const { Injectable, Inject, Optional, Module, UnauthorizedException } =
   require('@nestjs/common');
 const { Observable } = require('rxjs');
 const oracledb = require('oracledb');
@@ -126,22 +126,6 @@ Injectable()(DeepSecInterceptor);
 Inject(DEEPSEC_OPTIONS)(DeepSecInterceptor, undefined, 0);
 Optional()(DeepSecInterceptor, undefined, 0);
 
-// The options token is shared internally with DeepSecModule.
-module.exports = { DeepSecInterceptor, DEEPSEC_OPTIONS };
-```
-
-</details>
-
-<details>
-<summary>Optional driver configuration module: <code>deepsec.module.js</code></summary>
-
-```js
-'use strict';
-
-const { Module } = require('@nestjs/common');
-const { DeepSecInterceptor, DEEPSEC_OPTIONS } =
-  require('./deepsec.interceptor.js');
-
 class DeepSecModule {
   static forRoot(options = {}) {
     return {
@@ -160,13 +144,12 @@ class DeepSecModule {
 
 Module({})(DeepSecModule);
 
-module.exports = { DeepSecModule };
+module.exports = { DeepSecInterceptor, DeepSecModule };
 ```
 
 </details>
 
-`index.js` exposes the public imports; the matching `.d.ts` files provide
-TypeScript declarations. Each existing pool or connection still receives its
+`index.js` exposes both public imports; `index.d.ts` provides their declarations. Each existing pool or connection still receives its
 own `endUserSecParams` directly from the application.
 
 ## Run the demo
