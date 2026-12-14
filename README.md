@@ -15,10 +15,8 @@ Keep the existing ignored `.env`, or copy `.env.example` and fill in your local
 configuration. Open the URL printed by the server, sign in with Azure and load
 employees. Ctrl+C stops the server. This is a local HTTP demo.
 
-## Driver code used by this branch
+## Driver integration code
 
-- **Demo branch:** `feat/driver-deepsec-interceptor`.
-- **Matching driver branch:** `feat/driver-deepsec-interceptor` in `../drivers/node-oracledb`.
 - **Import path:** `oracledb/plugins/integrations/nestjs`.
 
 This version uses two driver files:
@@ -134,9 +132,6 @@ module.exports = { DeepSecModule };
 `index.js` exposes the public imports; the matching `.d.ts` files provide
 TypeScript declarations. Each existing pool or connection still receives its
 own `endUserSecParams` directly from the application.
-
-Switch both repos to the matching branches before running `npm ci --ignore-scripts`
-in this demo, so its installed local driver matches the code shown here.
 
 ## Integration
 
