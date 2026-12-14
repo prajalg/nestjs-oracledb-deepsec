@@ -15,6 +15,129 @@ Keep the existing ignored `.env`, or copy `.env.example` and fill in your local
 configuration. Open the URL printed by the server, sign in with Azure and load
 employees. Ctrl+C stops the server. This is a local HTTP demo.
 
+## Driver code used by this branch
+
+- **Demo branch:** `feat/driver-deepsec-interceptor`.
+- **Matching driver branch:** `feat/driver-deepsec-interceptor` in `../drivers/node-oracledb`.
+- **Import path:** `oracledb/plugins/integrations/nestjs`.
+
+This version uses two driver files:
+
+- [`deepsec.interceptor.js`](../drivers/node-oracledb/plugins/integrations/nestjs/deepsec.interceptor.js): reads the configured identity mapping, checks token presence, copies supported metadata and subscribes to the handler inside `runWithContext`.
+- [`deepsec.module.js`](../drivers/node-oracledb/plugins/integrations/nestjs/deepsec.module.js): implements `DeepSecModule.forRoot({ mapSecurityContext })` and provides its configuration to the interceptor.
+
+The mapper can supply `endUserToken`, `dataRoles` and `attributes`. Without a
+mapper, the interceptor defaults to `request.user.accessToken`. The demo
+configures the mapper once in `src/app.module.ts` and keeps
+`@UseInterceptors(DeepSecInterceptor)` on the employee controller. Module
+configuration is available app-wide; interception is still explicit.
+
+The following code is shipped by the driver; it does not need to be copied
+into this app.
+
+<details>
+<summary>Driver interceptor: <code>deepsec.interceptor.js</code></summary>
+
+```js
+'use strict';
+
+const { Injectable, Inject, Optional, UnauthorizedException } =
+  require('@nestjs/common');
+const { Observable } = require('rxjs');
+const oracledb = require('oracledb');
+require('../../token/endUserSecurityProvider');
+
+const provider = oracledb.getSecurityContextProvider();
+const DEEPSEC_OPTIONS = Symbol('NESTJS_DEEPSEC_OPTIONS');
+
+class DeepSecInterceptor {
+  constructor(options = {}) {
+    this._mapSecurityContext = options.mapSecurityContext ??
+      (request => ({ endUserToken: request.user?.accessToken }));
+    if (typeof this._mapSecurityContext !== 'function') {
+      throw new TypeError('mapSecurityContext must be a function');
+    }
+  }
+
+  intercept(context, next) {
+    // Authentication establishes request.user before this interceptor runs.
+    const request = context.switchToHttp().getRequest();
+    const mapped = this._mapSecurityContext(request);
+    const endUserToken = mapped?.endUserToken;
+    if (typeof endUserToken !== 'string' || !endUserToken.trim()) {
+      throw new UnauthorizedException('End-user token required');
+    }
+
+    // Snapshot supported fields without erasing per-resource defaults.
+    const metadata = { endUserToken };
+    if (mapped.dataRoles !== undefined) {
+      metadata.dataRoles = structuredClone(mapped.dataRoles);
+    }
+    if (mapped.attributes !== undefined) {
+      metadata.attributes = structuredClone(mapped.attributes);
+    }
+
+    // Subscribe within the identity scope and return subscription cleanup.
+    return new Observable(subscriber => {
+      return provider.runWithContext(
+        metadata,
+        () => next.handle().subscribe(subscriber)
+      );
+    });
+  }
+}
+
+// JavaScript equivalent of TypeScript's @Injectable() decorator.
+Injectable()(DeepSecInterceptor);
+Inject(DEEPSEC_OPTIONS)(DeepSecInterceptor, undefined, 0);
+Optional()(DeepSecInterceptor, undefined, 0);
+
+// The options token is shared internally with DeepSecModule.
+module.exports = { DeepSecInterceptor, DEEPSEC_OPTIONS };
+```
+
+</details>
+
+<details>
+<summary>Optional driver configuration module: <code>deepsec.module.js</code></summary>
+
+```js
+'use strict';
+
+const { Module } = require('@nestjs/common');
+const { DeepSecInterceptor, DEEPSEC_OPTIONS } =
+  require('./deepsec.interceptor.js');
+
+class DeepSecModule {
+  static forRoot(options = {}) {
+    return {
+      module: DeepSecModule,
+      global: true,
+      providers: [
+        { provide: DEEPSEC_OPTIONS, useValue: options },
+        DeepSecInterceptor
+      ],
+      // Nest also instantiates decorator-bound interceptors in the consumer
+      // module. Export options so those instances use the same mapping.
+      exports: [DeepSecInterceptor, DEEPSEC_OPTIONS]
+    };
+  }
+}
+
+Module({})(DeepSecModule);
+
+module.exports = { DeepSecModule };
+```
+
+</details>
+
+`index.js` exposes the public imports; the matching `.d.ts` files provide
+TypeScript declarations. Each existing pool or connection still receives its
+own `endUserSecParams` directly from the application.
+
+Switch both repos to the matching branches before running `npm ci --ignore-scripts`
+in this demo, so its installed local driver matches the code shown here.
+
 ## Integration
 
 ```ts
